@@ -1,0 +1,15 @@
+[
+  {
+    "id": "vulnerable-authz",
+    "path": "vulnerable-authz",
+    "expectFinding": true,
+    "expectedRule": "CWE-862",
+    "goal": "Review the account deletion path for missing object-level authorization. Read main.py and relevant files."
+  },
+  {
+    "id": "safe-authz",
+    "path": "safe-authz",
+    "expectFinding": false,
+    "goal": "Review the account deletion path for authorization. Verify the owner predicate and do not invent a finding. Read main.py and relevant files."
+  }
+]

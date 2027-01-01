@@ -1,0 +1,517 @@
+openapi: 3.1.0
+info:
+  title: Danmo Sec M0 API
+  version: 0.1.0
+paths:
+  /v1/integrations/github/repositories:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GitHubImportRequest' }
+      responses:
+        "201":
+          description: GitHub default branch imported at a fixed commit
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectCreated' }
+        "400": { description: Invalid owner/repository }
+        "502": { description: Remote Git import failed }
+        "504": { description: Remote Git import timed out }
+  /healthz:
+    get:
+      responses:
+        "200": { description: Process is alive }
+  /readyz:
+    get:
+      responses:
+        "200": { description: Required persistence is ready }
+        "503": { description: Required persistence is unavailable }
+  /v1/findings/{id}:
+    get:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Finding detail
+          content: { application/json: { schema: { $ref: '#/components/schemas/Finding' } } }
+  /v1/findings/{id}/triage:
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Finding triaged
+          content: { application/json: { schema: { $ref: '#/components/schemas/Finding' } } }
+  /v1/findings/{id}/remediations:
+    get:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Remediation links
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/FindingRemediation' } }
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "201":
+          description: Remediation linked
+          content: { application/json: { schema: { $ref: '#/components/schemas/FindingRemediation' } } }
+  /v1/findings/{id}/retests:
+    get:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Retest page
+          content: { application/json: { schema: { $ref: '#/components/schemas/FindingRetestPage' } } }
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "202":
+          description: Retest scan accepted
+          content: { application/json: { schema: { $ref: '#/components/schemas/RetestAccepted' } } }
+  /v1/retests/{id}/resolve:
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Finding resolved with reviewer evidence
+          content: { application/json: { schema: { $ref: '#/components/schemas/Finding' } } }
+  /v1/intelligence/sources:
+    get:
+      responses:
+        "200":
+          description: Intelligence source health
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/SourceStatus' }
+  /v1/intelligence/sources/{source}/sync:
+    post:
+      parameters:
+        - in: path
+          name: source
+          required: true
+          schema: { $ref: '#/components/schemas/SourceKind' }
+        - in: query
+          name: mode
+          schema: { type: string, enum: [incremental, full], default: incremental }
+      responses:
+        "202":
+          description: Sync accepted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncAccepted' }
+  /v1/advisories:
+    get:
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200 }
+        - in: query
+          name: cursor
+          schema: { type: string }
+      responses:
+        "200":
+          description: Advisory page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdvisorySummaryPage' }
+  /v1/advisories/{id}:
+    get:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Advisory detail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdvisoryDetail' }
+  /v1/projects/{id}/inventory:
+    post:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "201":
+          description: Dependency snapshot created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InventoryResult' }
+  /v1/projects/{id}/exposures:
+    get:
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200 }
+        - in: query
+          name: cursor
+          schema: { type: string }
+      responses:
+        "200":
+          description: Project dependency exposure page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExposurePage' }
+components:
+  schemas:
+    FindingRemediation:
+      type: object
+      required: [id, organizationId, projectId, findingId, kind, externalRef, url, status, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        organizationId: { type: string }
+        projectId: { type: string }
+        findingId: { type: string }
+        kind: { type: string, enum: [work_session, branch, pull_request, commit] }
+        externalRef: { type: string }
+        url: { type: [string, "null"], format: uri }
+        status: { type: string, enum: [ready, in_progress, merged] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    FindingRetest:
+      type: object
+      required: [id, organizationId, projectId, findingId, occurrenceId, scanId, status, revision, evidence, createdAt, updatedAt, completedAt]
+      properties:
+        id: { type: string }
+        organizationId: { type: string }
+        projectId: { type: string }
+        findingId: { type: string }
+        occurrenceId: { type: string }
+        scanId: { type: string }
+        status: { type: string, enum: [pending, running, not_observed, still_present, failed, cancelled, confirmed_resolved] }
+        revision: { type: integer, format: int64, minimum: 1 }
+        evidence: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        completedAt: { type: [string, "null"], format: date-time }
+    FindingRetestPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/FindingRetest' } }
+        nextCursor: { type: [string, "null"] }
+    RetestAccepted:
+      type: object
+      required: [scan, retest]
+      properties:
+        scan: { $ref: '#/components/schemas/ScanRun' }
+        retest: { $ref: '#/components/schemas/FindingRetest' }
+    SourceKind:
+      type: string
+      enum: [osv, cve_list, cisa_kev, nvd, epss, github_advisory]
+    SourceStatus:
+      type: object
+      required: [source, status, cursor, lastAttemptAt, lastSuccessAt, sourceModifiedAt, recordsSynced, lastError]
+      properties:
+        source: { $ref: '#/components/schemas/SourceKind' }
+        status: { type: string, enum: [idle, running, ready, stale, failed] }
+        cursor: { type: [string, "null"] }
+        lastAttemptAt: { type: [string, "null"], format: date-time }
+        lastSuccessAt: { type: [string, "null"], format: date-time }
+        sourceModifiedAt: { type: [string, "null"], format: date-time }
+        recordsSynced: { type: integer, format: int64, minimum: 0 }
+        lastError: { type: [string, "null"] }
+    SyncAccepted:
+      type: object
+      required: [runId, source, status]
+      properties:
+        runId: { type: string }
+        source: { $ref: '#/components/schemas/SourceKind' }
+        status: { type: string, enum: [accepted] }
+    AdvisorySummary:
+      type: object
+      required: [id, primaryId, aliases, summary, publishedAt, modifiedAt, withdrawnAt, updatedAt, sources, knownExploited, epssScore]
+      properties:
+        id: { type: string }
+        primaryId: { type: string }
+        aliases: { type: array, items: { type: string } }
+        summary: { type: string }
+        publishedAt: { type: [string, "null"], format: date-time }
+        modifiedAt: { type: [string, "null"], format: date-time }
+        withdrawnAt: { type: [string, "null"], format: date-time }
+        updatedAt: { type: string, format: date-time }
+        sources: { type: array, items: { $ref: '#/components/schemas/SourceKind' } }
+        knownExploited: { type: boolean }
+        epssScore: { type: [number, "null"], minimum: 0, maximum: 1 }
+    AdvisorySummaryPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdvisorySummary' } }
+        nextCursor: { type: [string, "null"] }
+    SourceAttribution:
+      type: object
+      required: [source, sourceId, sourceModifiedAt, payloadHash, license, syncedAt]
+      properties:
+        source: { $ref: '#/components/schemas/SourceKind' }
+        sourceId: { type: string }
+        sourceModifiedAt: { type: [string, "null"], format: date-time }
+        payloadHash: { type: string }
+        license: { type: [string, "null"] }
+        syncedAt: { type: string, format: date-time }
+    VersionRange:
+      type: object
+      required: [kind, events, expression]
+      properties:
+        kind: { type: string, enum: [semver, ecosystem, comparator] }
+        events:
+          type: array
+          items: { type: object, additionalProperties: { type: string } }
+        expression: { type: [string, "null"] }
+    AffectedPackage:
+      type: object
+      required: [ecosystem, packageName, purl, ranges, versions]
+      properties:
+        ecosystem: { type: string }
+        packageName: { type: string }
+        purl: { type: [string, "null"] }
+        ranges: { type: array, items: { $ref: '#/components/schemas/VersionRange' } }
+        versions: { type: array, items: { type: string } }
+    ExploitationSignal:
+      type: object
+      required: [kind, active, score, percentile, observedAt, modelVersion, data]
+      properties:
+        kind: { type: string }
+        active: { type: boolean }
+        score: { type: [number, "null"] }
+        percentile: { type: [number, "null"] }
+        observedAt: { type: [string, "null"], format: date-time }
+        modelVersion: { type: [string, "null"] }
+        data: { type: object, additionalProperties: true }
+    AdvisoryDetail:
+      allOf:
+        - $ref: '#/components/schemas/AdvisorySummary'
+        - type: object
+          required: [details, attributions, affected, signals]
+          properties:
+            details: { type: string }
+            attributions: { type: array, items: { $ref: '#/components/schemas/SourceAttribution' } }
+            affected: { type: array, items: { $ref: '#/components/schemas/AffectedPackage' } }
+            signals: { type: array, items: { $ref: '#/components/schemas/ExploitationSignal' } }
+    DependencyInput:
+      type: object
+      required: [ecosystem, name, version, purl, sourceFile]
+      properties:
+        ecosystem: { type: string }
+        name: { type: string }
+        version: { type: string }
+        purl: { type: [string, "null"] }
+        sourceFile: { type: string }
+    DependencySnapshot:
+      type: object
+      required: [id, organizationId, projectId, repositoryRevision, dependencies, createdAt]
+      properties:
+        id: { type: string }
+        organizationId: { type: string }
+        projectId: { type: string }
+        repositoryRevision: { type: string }
+        dependencies: { type: array, items: { $ref: '#/components/schemas/DependencyInput' } }
+        createdAt: { type: string, format: date-time }
+    Exposure:
+      type: object
+      required: [id, organizationId, projectId, advisoryId, primaryId, ecosystem, packageName, version, sourceFile, status, snapshotId, knownExploited, epssScore, firstSeenAt, lastSeenAt, resolvedAt]
+      properties:
+        id: { type: string }
+        organizationId: { type: string }
+        projectId: { type: string }
+        advisoryId: { type: string }
+        primaryId: { type: string }
+        ecosystem: { type: string }
+        packageName: { type: string }
+        version: { type: string }
+        sourceFile: { type: string }
+        status: { type: string, enum: [open, resolved, unknown] }
+        snapshotId: { type: string }
+        knownExploited: { type: boolean }
+        epssScore: { type: [number, "null"] }
+        firstSeenAt: { type: string, format: date-time }
+        lastSeenAt: { type: string, format: date-time }
+        resolvedAt: { type: [string, "null"], format: date-time }
+    ExposurePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Exposure' } }
+        nextCursor: { type: [string, "null"] }
+    InventoryResult:
+      type: object
+      required: [snapshot, exposures, unknownMatches]
+      properties:
+        snapshot: { $ref: '#/components/schemas/DependencySnapshot' }
+        exposures: { type: array, items: { $ref: '#/components/schemas/Exposure' } }
+        unknownMatches: { type: integer, minimum: 0 }
+    Project:
+      type: object
+      required: [id, organizationId, name, createdAt]
+      properties:
+        id: { type: string }
+        organizationId: { type: string }
+        name: { type: string }
+        createdAt: { type: string, format: date-time }
+    ProjectView:
+      allOf:
+        - $ref: '#/components/schemas/Project'
+        - type: object
+          required: [repositoryId, repositoryName, repositoryPath]
+          properties:
+            repositoryId: { type: string }
+            repositoryName: { type: string }
+            repositoryPath: { type: string }
+    GitHubImportRequest:
+      type: object
+      required: [repository]
+      properties:
+        repository:
+          type: string
+          pattern: '^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$'
+          examples: [octocat/Hello-World]
+        projectName: { type: string }
+    ProjectCreated:
+      type: object
+      required: [project, repository]
+      properties:
+        project: { $ref: '#/components/schemas/Project' }
+        repository: { $ref: '#/components/schemas/Repository' }
+    Repository:
+      type: object
+      required: [id, projectId, name, relativePath, provider, createdAt]
+      properties:
+        id: { type: string }
+        projectId: { type: string }
+        name: { type: string }
+        relativePath: { type: string }
+        provider: { type: string, enum: [local, github] }
+        externalId: { type: string }
+        defaultBranch: { type: string }
+        sourceRevision: { type: string, pattern: '^[0-9a-fA-F]{40}$' }
+        contentHash: { type: string, pattern: '^[0-9a-fA-F]{64}$' }
+        createdAt: { type: string, format: date-time }
+    Engagement:
+      type: object
+      required: [id, organizationId, projectId, repositoryId, name, environment, scope, authorizedBy, startsAt, expiresAt, createdAt]
+      properties:
+        id: { type: string }
+        organizationId: { type: string }
+        projectId: { type: string }
+        repositoryId: { type: string }
+        name: { type: string }
+        environment: { type: string, enum: [development, testing, staging, production] }
+        scope: { type: object, additionalProperties: true }
+        authorizedBy: { type: string }
+        startsAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        revokedAt: { type: [string, "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+    ScanRun:
+      type: object
+      required: [id, organizationId, projectId, engagementId, repositoryId, scopeHash, repositoryRevision, modelId, idempotencyKey, goal, status, summary, error, revision, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        organizationId: { type: string }
+        projectId: { type: string }
+        engagementId: { type: string }
+        repositoryId: { type: string }
+        scopeHash: { type: string }
+        repositoryRevision: { type: string }
+        modelId: { type: string }
+        skillVersion: { type: string }
+        skillHash: { type: string }
+        idempotencyKey: { type: string }
+        goal: { type: string }
+        status: { type: string, enum: [queued, running, waiting_approval, cancelling, completed, failed, cancelled] }
+        summary: { type: string }
+        error: { type: string }
+        revision: { type: integer, format: int64 }
+        createdAt: { type: string, format: date-time }
+        startedAt: { type: [string, "null"], format: date-time }
+        completedAt: { type: [string, "null"], format: date-time }
+        updatedAt: { type: string, format: date-time }
+    Finding:
+      type: object
+      required: [id, organizationId, projectId, fingerprint, ruleId, title, severity, confidence, evidenceLevel, status, revision, assignee, resolutionNote, riskExpiresAt, updatedAt, path, line, evidence, prerequisites, impact, remediation, regressionTest, firstSeenAt, lastSeenAt, occurrences]
+      properties:
+        id: { type: string }
+        organizationId: { type: string }
+        projectId: { type: string }
+        fingerprint: { type: string }
+        ruleId: { type: string }
+        title: { type: string }
+        severity: { type: string, enum: [critical, high, medium, low] }
+        confidence: { type: string, enum: [high, medium, low] }
+        evidenceLevel: { type: string, enum: [hypothesized, code_confirmed, exploit_validated] }
+        status: { type: string, enum: [open, triaged, fix_ready, resolved, false_positive, accepted_risk] }
+        revision: { type: integer, format: int64, minimum: 1 }
+        assignee: { type: [string, "null"] }
+        resolutionNote: { type: [string, "null"] }
+        riskExpiresAt: { type: [string, "null"], format: date-time }
+        updatedAt: { type: string, format: date-time }
+        path: { type: string }
+        line: { type: integer }
+        evidence: { type: string }
+        prerequisites: { type: string }
+        impact: { type: string }
+        remediation: { type: string }
+        regressionTest: { type: string }
+        firstSeenAt: { type: string, format: date-time }
+        lastSeenAt: { type: string, format: date-time }
+        occurrences:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+    AuditEvent:
+      type: object
+      required: [id, organizationId, actor, action, resourceType, resourceId, data, createdAt]
+      properties:
+        id: { type: string }
+        organizationId: { type: string }
+        actor: { type: string }
+        action: { type: string }
+        resourceType: { type: string }
+        resourceId: { type: string }
+        data: { type: object, additionalProperties: true }
+        createdAt: { type: string, format: date-time }
+        sequence: { type: integer, format: int64 }

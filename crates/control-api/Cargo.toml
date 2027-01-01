@@ -1,0 +1,52 @@
+[package]
+name = "danmo-sec-control"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+async-stream.workspace = true
+axum.workspace = true
+base64.workspace = true
+chrono.workspace = true
+danmo-sec-domain.workspace = true
+danmo-sec-agent.workspace = true
+danmo-sec-findings.workspace = true
+danmo-sec-intelligence.workspace = true
+flate2.workspace = true
+tar.workspace = true
+futures-util.workspace = true
+zip.workspace = true
+danmo-sec-policy.workspace = true
+futures-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx-core.workspace = true
+sqlx-postgres.workspace = true
+jsonwebtoken.workspace = true
+http.workspace = true
+reqwest.workspace = true
+thiserror.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+url.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+opentelemetry.workspace = true
+opentelemetry_sdk.workspace = true
+opentelemetry-otlp.workspace = true
+tracing-opentelemetry.workspace = true
+
+[dev-dependencies]
+opentelemetry-proto = { version = "0.33", default-features = false, features = ["gen-tonic-messages", "trace", "metrics"] }
+prost = "0.14"
+tempfile = "3"
+tower.workspace = true
+wiremock = "0.6"
+
+[lints]
+workspace = true

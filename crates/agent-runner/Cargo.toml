@@ -1,0 +1,33 @@
+[package]
+name = "danmo-sec-agent"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+agent-builtin-tools.workspace = true
+agent-core.workspace = true
+agent-runtime.workspace = true
+agent-store.workspace = true
+agent-tool-registry.workspace = true
+async-trait.workspace = true
+danmo-agent.workspace = true
+danmo-sec-domain.workspace = true
+model-client.workspace = true
+model-types.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+wiremock = "0.6"
+
+[lints]
+workspace = true
